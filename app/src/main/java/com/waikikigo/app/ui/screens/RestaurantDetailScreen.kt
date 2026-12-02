@@ -403,14 +403,17 @@ fun RestaurantDetailScreen(
                                 }
                             } else {
                                 Button(
-                                    onClick = { onStartQuest(quest.id) },
+                                    onClick = {
+                                        repository.selectQuest(quest.id)
+                                        onStartQuest(quest.id)
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = WaikikiOceanBlue
                                     ),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text("Start Scavenger Quest 📸")
+                                    Text("Start Scavenger Quest 📸", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

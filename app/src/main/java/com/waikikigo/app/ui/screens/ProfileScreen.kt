@@ -173,22 +173,30 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Dietary Restrictions & Health",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            text = "Dietary Restrictions & Health 🍱",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
                         )
 
-                        TextButton(onClick = onEditPreferences) {
-                            Text("Edit")
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Button(
+                            onClick = onEditPreferences,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = WaikikiOceanBlue),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Edit ✏️", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
                         text = "Preferred Food Styles:",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     FlowRow(
@@ -197,12 +205,12 @@ fun ProfileScreen(
                         modifier = Modifier.padding(vertical = 4.dp)
                     ) {
                         if (userProfile.selectedTags.isEmpty()) {
-                            Text("None selected", fontSize = 12.sp)
+                            Text("None selected", fontSize = 13.sp)
                         } else {
                             userProfile.selectedTags.forEach { tag ->
                                 SuggestionChip(
                                     onClick = { },
-                                    label = { Text(tag.displayName, fontSize = 11.sp) }
+                                    label = { Text(tag.displayName, fontSize = 13.sp) }
                                 )
                             }
                         }

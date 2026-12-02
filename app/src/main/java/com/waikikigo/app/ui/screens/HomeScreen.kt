@@ -36,7 +36,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import android.os.Looper
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -60,6 +65,7 @@ fun HomeScreen(
     onSelectRestaurant: (String) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var isMapVisible by remember { mutableStateOf(true) }
     var isMapExpanded by remember { mutableStateOf(false) }
     var useSatelliteMap by remember { mutableStateOf(false) }
     var selectedRestaurantId by remember { mutableStateOf<String?>("r1") }
@@ -104,16 +110,51 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(hasLocationPermission) {
-        if (hasLocationPermission) {
+    DisposableEffect(hasLocationPermission, batteryMode) {
+        if (!hasLocationPermission) return@DisposableEffect onDispose { }
+
+        val priority = if (batteryMode == BatteryLocationMode.HIGH_PERFORMANCE) {
+            Priority.PRIORITY_HIGH_ACCURACY
+        } else {
+            Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        }
+
+        val locationRequest = LocationRequest.Builder(priority, batteryMode.updateIntervalMs)
+            .setMinUpdateIntervalMillis(if (batteryMode == BatteryLocationMode.HIGH_PERFORMANCE) 2000L else 15000L)
+            .build()
+
+        val locationCallback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val loc = result.lastLocation ?: return
+                userLocation = LatLng(loc.latitude, loc.longitude)
+            }
+        }
+
+        try {
+            fusedLocationClient.requestLocationUpdates(
+                locationRequest,
+                locationCallback,
+                Looper.getMainLooper()
+            )
+        } catch (_: SecurityException) {
+            // Handled gracefully
+        }
+
+        onDispose {
             try {
-                fusedLocationClient.lastLocation.addOnSuccessListener { loc ->
-                    if (loc != null) {
-                        userLocation = LatLng(loc.latitude, loc.longitude)
-                    }
-                }
-            } catch (e: SecurityException) {
-                // Ignore
+                fusedLocationClient.removeLocationUpdates(locationCallback)
+            } catch (_: Exception) {
+                // Handled gracefully
+            }
+        }
+    }
+
+    // Auto-sync selected restaurant with the repository's active selected quest
+    LaunchedEffect(selectedRestaurantId, quests) {
+        selectedRestaurantId?.let { restId ->
+            val firstQuest = quests.find { it.restaurantId == restId }
+            if (firstQuest != null) {
+                repository.selectQuest(firstQuest.id)
             }
         }
     }
@@ -249,12 +290,13 @@ fun HomeScreen(
         }
 
         // --- Interactive Functional Waikiki Map Container ---
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (isMapExpanded) 380.dp else 230.dp)
-                .animateContentSize()
-        ) {
+        AnimatedVisibility(visible = isMapVisible) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (isMapExpanded) 380.dp else 220.dp)
+                    .animateContentSize()
+            ) {
             if (useSatelliteMap) {
                 // Interactive Google Maps SDK View
                 GoogleMap(
@@ -335,10 +377,11 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Waikiki Local Grindz Map",
+                            text = "Waikiki Map 🗺️",
                             color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     }
                 }
@@ -380,12 +423,12 @@ fun HomeScreen(
                                 imageVector = Icons.Default.MyLocation,
                                 contentDescription = "My Location",
                                 tint = PalmGreen,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Me",
-                                fontSize = 11.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PalmGreen
                             )
@@ -406,12 +449,12 @@ fun HomeScreen(
                                 imageVector = Icons.Default.Map,
                                 contentDescription = null,
                                 tint = WaikikiOceanBlue,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (useSatelliteMap) "Graphics" else "Satellite",
-                                fontSize = 11.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = WaikikiOceanBlue
                             )
@@ -432,12 +475,12 @@ fun HomeScreen(
                                 imageVector = if (isMapExpanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                                 contentDescription = null,
                                 tint = WaikikiOceanBlue,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (isMapExpanded) "Collapse" else "Expand",
-                                fontSize = 11.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = WaikikiOceanBlue
                             )
@@ -445,6 +488,7 @@ fun HomeScreen(
                     }
                 }
             }
+        }
         }
 
         // --- Selected Restaurant Card (Placed below map so it never blocks map tiles) ---
@@ -473,7 +517,7 @@ fun HomeScreen(
                                     imageVector = Icons.Default.Place,
                                     contentDescription = null,
                                     tint = SunsetCoral,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
@@ -484,9 +528,10 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "${rest.cuisine} • ${rest.distanceMeters}m away in Waikiki",
-                                fontSize = 11.sp,
+                                fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -584,8 +629,50 @@ fun HomeScreen(
             }
         }
 
-        // --- Restaurant List ---
+        // --- Section Header with Map Toggle ---
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Available Local Grindz (${filteredRestaurants.size}) 🍱",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isMapExpanded && isMapVisible) {
+                    TextButton(onClick = { isMapExpanded = false }) {
+                        Text("Minimize 🔽", fontSize = 13.sp, color = WaikikiOceanBlue, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                TextButton(onClick = { isMapVisible = !isMapVisible }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (isMapVisible) Icons.Default.VisibilityOff else Icons.Default.Map,
+                            contentDescription = null,
+                            tint = WaikikiOceanBlue,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (isMapVisible) "Hide Map" else "Show Map 🗺️",
+                            fontSize = 13.sp,
+                            color = WaikikiOceanBlue,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        // --- Restaurant List (Takes all remaining screen height) ---
         LazyColumn(
+            modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 80.dp, start = 16.dp, end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

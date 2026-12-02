@@ -1,10 +1,11 @@
 package com.waikikigo.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -21,6 +22,7 @@ import com.waikikigo.app.model.Quest
 import com.waikikigo.app.model.QuestType
 import com.waikikigo.app.ui.theme.PalmGreen
 import com.waikikigo.app.ui.theme.SandyGold
+import com.waikikigo.app.ui.theme.SunsetCoral
 import com.waikikigo.app.ui.theme.WaikikiOceanBlue
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -30,16 +32,36 @@ fun QuestScreen(
 ) {
     val quests by repository.quests.collectAsState()
     val userProfile by repository.userProfile.collectAsState()
+    val selectedQuestId by repository.selectedQuestId.collectAsState()
 
     var activeCameraQuest by remember { mutableStateOf<Quest?>(null) }
     var celebrationQuest by remember { mutableStateOf<Quest?>(null) }
+
+    // Organize quests so that the selected quest from the Map is sorted right at the top
+    val sortedQuests = remember(quests, selectedQuestId) {
+        val selected = quests.find { it.id == selectedQuestId }
+        if (selected != null) {
+            listOf(selected) + quests.filter { it.id != selectedQuestId }
+        } else {
+            quests.sortedBy { it.isCompleted }
+        }
+    }
+
+    val listState = rememberLazyListState()
+
+    // Scroll to top when selected quest updates
+    LaunchedEffect(selectedQuestId) {
+        if (selectedQuestId != null) {
+            listState.animateScrollToItem(0)
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Top Banner
+        // Top Header Banner
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = WaikikiOceanBlue,
@@ -48,21 +70,22 @@ fun QuestScreen(
             Column(
                 modifier = Modifier
                     .statusBarsPadding()
-                    .padding(16.dp)
+                    .padding(18.dp)
             ) {
                 Text(
                     text = "Scavenger Quests 🎯",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineLarge,
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Dine at Waikiki local grindz & post photo/video proof to earn points!",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f)
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White.copy(alpha = 0.9f)
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -70,10 +93,10 @@ fun QuestScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Total Quests Completed: ${quests.count { it.isCompleted }} / ${quests.size}",
+                        text = "Quests Completed: ${quests.count { it.isCompleted }} / ${quests.size}",
                         color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
                     )
 
                     Surface(
@@ -82,10 +105,10 @@ fun QuestScreen(
                     ) {
                         Text(
                             text = "${userProfile.totalPoints} Points",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -94,19 +117,59 @@ fun QuestScreen(
 
         // Quests List
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            items(quests) { quest ->
+            items(sortedQuests, key = { it.id }) { quest ->
+                val isSelectedQuest = quest.id == selectedQuestId
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (quest.isCompleted) PalmGreen.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface
+                        containerColor = when {
+                            isSelectedQuest && !quest.isCompleted -> WaikikiOceanBlue.copy(alpha = 0.12f)
+                            quest.isCompleted -> PalmGreen.copy(alpha = 0.08f)
+                            else -> MaterialTheme.colorScheme.surface
+                        }
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    border = if (isSelectedQuest && !quest.isCompleted) {
+                        BorderStroke(3.dp, SandyGold)
+                    } else null,
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (isSelectedQuest) 6.dp else 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
+                        // Highlight Banner for Selected Quest from Map
+                        if (isSelectedQuest && !quest.isCompleted) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = SandyGold
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Stars,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "🎯 ACTIVE SELECTED QUEST FROM MAP",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -118,8 +181,8 @@ fun QuestScreen(
                             ) {
                                 Text(
                                     text = quest.restaurantName,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -131,15 +194,15 @@ fun QuestScreen(
                             ) {
                                 Text(
                                     text = "+${quest.pointsReward} pts",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                                    fontSize = 13.sp
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
                             text = quest.title,
@@ -147,15 +210,15 @@ fun QuestScreen(
                             fontWeight = FontWeight.Bold
                         )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
                             text = quest.description,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         if (quest.isCompleted) {
                             Row(
@@ -168,20 +231,21 @@ fun QuestScreen(
                                         imageVector = Icons.Default.CheckCircle,
                                         contentDescription = null,
                                         tint = PalmGreen,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Quest Complete!",
+                                        text = "Quest Complete! Points Claimed 🤙",
                                         color = PalmGreen,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
+                                        fontSize = 15.sp
                                     )
                                 }
 
                                 Text(
                                     text = quest.questType.displayName,
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -191,8 +255,9 @@ fun QuestScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = WaikikiOceanBlue
-                                )
+                                    containerColor = if (isSelectedQuest) SunsetCoral else WaikikiOceanBlue
+                                ),
+                                contentPadding = PaddingValues(vertical = 12.dp)
                             ) {
                                 Icon(
                                     imageVector = when (quest.questType) {
@@ -202,10 +267,14 @@ fun QuestScreen(
                                         QuestType.CHECK_IN -> Icons.Default.PinDrop
                                     },
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Complete ${quest.questType.displayName}")
+                                Text(
+                                    text = "Complete ${quest.questType.displayName}",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -223,21 +292,21 @@ fun QuestScreen(
                     imageVector = Icons.Default.Camera,
                     contentDescription = null,
                     tint = WaikikiOceanBlue,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(44.dp)
                 )
             },
             title = {
                 Text(
                     text = quest.title,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    fontSize = 20.sp
                 )
             },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "Waikiki Go Camera Preview",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -246,7 +315,7 @@ fun QuestScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(160.dp)
+                            .height(180.dp)
                             .background(Color.Black, shape = RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -255,21 +324,21 @@ fun QuestScreen(
                                 imageVector = Icons.Default.PhotoCamera,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.7f),
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(52.dp)
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Point camera at your meal at ${quest.restaurantName}",
-                                color = Color.White.copy(alpha = 0.8f),
-                                fontSize = 11.sp
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 13.sp
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "GPS verified at ${quest.restaurantName}. Submitting grants +${quest.pointsReward} pts!",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -283,12 +352,12 @@ fun QuestScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = WaikikiOceanBlue)
                 ) {
-                    Text("Snap & Submit 📸")
+                    Text("Snap & Submit 📸", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { activeCameraQuest = null }) {
-                    Text("Cancel")
+                    Text("Cancel", fontSize = 14.sp)
                 }
             }
         )
@@ -303,14 +372,14 @@ fun QuestScreen(
                     imageVector = Icons.Default.EmojiEvents,
                     contentDescription = null,
                     tint = SandyGold,
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(60.dp)
                 )
             },
             title = {
                 Text(
                     text = "Chee-Hoo! Quest Complete! 🌺",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = 22.sp,
                     color = WaikikiOceanBlue
                 )
             },
@@ -318,18 +387,18 @@ fun QuestScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "You earned +${quest.pointsReward} points for completing:",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyLarge
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = quest.title,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 18.sp
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "Check out the Rewards page to redeem your points for free meals and discounts!",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -339,18 +408,9 @@ fun QuestScreen(
                     onClick = { celebrationQuest = null },
                     colors = ButtonDefaults.buttonColors(containerColor = WaikikiOceanBlue)
                 ) {
-                    Text("Claim Points! 🤙")
+                    Text("Claim Points! 🤙", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 }
-
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
-@Composable
-fun QuestScreenPreview() {
-    com.waikikigo.app.ui.theme.WaikikiGoTheme {
-        QuestScreen(repository = WaikikiDataRepository())
-    }
-}
-

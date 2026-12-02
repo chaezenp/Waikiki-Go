@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
@@ -62,7 +63,8 @@ class MainActivity : ComponentActivity() {
                                         label = {
                                             Text(
                                                 text = screen.title,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                fontSize = 13.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                             )
                                         },
                                         selected = isSelected,
@@ -125,7 +127,17 @@ class MainActivity : ComponentActivity() {
                             ProfileScreen(
                                 repository = repository,
                                 onEditPreferences = {
-                                    navController.navigate(Screen.Onboarding.route)
+                                    navController.navigate(Screen.EditPreferences.route)
+                                }
+                            )
+                        }
+
+                        composable(Screen.EditPreferences.route) {
+                            OnboardingScreen(
+                                repository = repository,
+                                isEditMode = true,
+                                onCompleteOnboarding = {
+                                    navController.popBackStack()
                                 }
                             )
                         }

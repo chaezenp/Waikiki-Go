@@ -265,6 +265,13 @@ class WaikikiDataRepository {
     private val _quests = MutableStateFlow(sampleQuests)
     val quests: StateFlow<List<Quest>> = _quests.asStateFlow()
 
+    private val _selectedQuestId = MutableStateFlow<String?>(null)
+    val selectedQuestId: StateFlow<String?> = _selectedQuestId.asStateFlow()
+
+    fun selectQuest(questId: String?) {
+        _selectedQuestId.value = questId
+    }
+
     private val _rewards = MutableStateFlow(sampleRewards)
     val rewards: StateFlow<List<Reward>> = _rewards.asStateFlow()
 
